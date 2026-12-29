@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administration - Réservations</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-4">
+
+  <!-- Écran de connexion -->
+  <div id="loginBox" class="max-w-sm mx-auto mt-20 bg-white rounded-xl shadow-lg p-6">
+    <h1 class="text-xl font-bold text-gray-800 mb-4 text-center">Connexion Admin</h1>
+    <form id="loginForm" class="space-y-4">
+      <input type="email" id="adminEmail" required placeholder="Email administrateur"
+        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      <input type="password" id="adminPassword" required placeholder="Mot de passe"
+        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      <button type="submit"
+        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition">
+        Se connecter
+      </button>
+    </form>
+    <p id="loginError" class="text-red-600 text-sm mt-3 text-center hidden"></p>
+  </div>
+
+  <!-- Tableau de bord -->
+  <div id="dashboard" class="hidden max-w-5xl mx-auto mt-6 bg-white rounded-xl shadow-lg p-6">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
+      <h1 class="text-2xl font-bold text-gray-800">Demandes reçues</h1>
+      <button id="logoutBtn"
+        class="bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm font-semibold px-4 py-2 rounded-lg">
+        Se déconnecter
+      </button>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="bg-gray-50 border-b text-gray-600">
+            <th class="p-3">Nom</th>
+            <th class="p-3">Contact</th>
+            <th class="p-3">Date</th>
+            <th class="p-3">Prestation</th>
+            <th class="p-3">Message</th>
+            <th class="p-3">Action</th>
+          </tr>
+        </thead>
+        <tbody id="reservationsList" class="divide-y"></tbody>
+      </table>
+    </div>
+    <p id="emptyMsg" class="text-gray-500 text-center py-6 hidden">Aucune réservation pour le moment.</p>
+  </div>
+
+  <script type="module">
+    import { db, auth } from "./firebase-config.js";
+    import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import { collection, query, orderBy, onSnapshot, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const loginBox = document.getElementById("loginBox");
+    const dashboard = document.getElementById("dashboard");
+    const loginForm = document.getElementById("loginForm");
+    const loginError = document.getElementById("loginError");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const listEl = document.getElementById("reservationsList");
+    const emptyMsg = document.getElementById("emptyMsg");
+
+    let unsubscribe = null;
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.classList.add("hidden");
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("adminEmail").value.trim(),
+          document.getElementById("adminPassword").value
+        );
+      } catch (err) {
+        loginError.textContent = "Email ou mot de passe incorrect.";
+        loginError.classList.remove("hidden");
+      }
+    });
+
+    logoutBtn.addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        loginBox.classList.add("hidden");
+        dashboard.classList.remove("hidden");
+
+        const q = query(collection(db, "reservations"), orderBy("createdAt", "desc"));
+        unsubscribe = onSnapshot(q, (snapshot) => {
+          listEl.innerHTML = "";
+          if (snapshot.empty) {
+            emptyMsg.classList.remove("hidden");
+            return;
+          }
+          emptyMsg.classList.add("hidden");
+
+          snapshot.forEach((docSnap) => {
+            const d = docSnap.data();
+            const tr = document.createElement("tr");
+            tr.className = "hover:bg-gray-50";
+            tr.innerHTML = `
+              <td class="p-3 font-medium text-gray-800">${d.nom || "-"}</td>
+              <td class="p-3 text-gray-600">${d.email || "-"}<br>${d.telephone || ""}</td>
+              <td class="p-3 text-gray-600">${d.date || "-"}</td>
+              <td class="p-3 text-gray-700">${d.service || "-"}</td>
+              <td class="p-3 text-gray-600 max-w-xs">${d.message || "-"}</td>
+              <td class="p-3">
+                <button data-id="${docSnap.id}" class="deleteBtn text-red-600 hover:underline text-xs font-semibold">
+                  Supprimer
+                </button>
+              </td>
+            `;
+            listEl.appendChild(tr);
+          });
+
+          document.querySelectorAll(".deleteBtn").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              if (confirm("Supprimer cette demande ?")) {
+                await deleteDoc(doc(db, "reservations", btn.dataset.id));
+              }
+            });
+          });
+        });
+      } else {
+        if (unsubscribe) unsubscribe();
+        dashboard.classList.add("hidden");
+        loginBox.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>

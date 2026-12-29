@@ -1,0 +1,119 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Réservation & Devis</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+  <div class="bg-white rounded-xl shadow-lg p-6 md:p-8 w-full max-w-lg">
+    <h1 class="text-2xl font-bold text-gray-800 mb-2">Réservation / Demande de devis</h1>
+    <p class="text-gray-500 text-sm mb-6">Remplissez le formulaire ci-dessous, nous vous recontactons rapidement.</p>
+
+    <form id="reservationForm" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Nom complet</label>
+        <input type="text" id="nom" required placeholder="Ex : Jean Dupont"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+          <input type="email" id="email" required placeholder="jean@exemple.fr"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
+          <input type="tel" id="telephone" required placeholder="06 12 34 56 78"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Date souhaitée</label>
+          <input type="date" id="date" required
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Prestation</label>
+          <select id="service" required
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="Rendez-vous standard">Rendez-vous standard</option>
+            <option value="Demande de devis">Demande de devis</option>
+            <option value="Intervention urgente">Intervention urgente</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Message / Détails</label>
+        <textarea id="message" rows="3" placeholder="Précisez votre besoin..."
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      </div>
+
+      <button type="submit" id="submitBtn"
+        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition">
+        Envoyer la demande
+      </button>
+    </form>
+
+    <div id="feedback" class="hidden mt-4 p-3 rounded-lg text-sm font-medium text-center"></div>
+  </div>
+
+  <script type="module">
+    import { db } from "./firebase-config.js";
+    import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const form = document.getElementById("reservationForm");
+    const feedback = document.getElementById("feedback");
+    const submitBtn = document.getElementById("submitBtn");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Envoi en cours...";
+      feedback.classList.add("hidden");
+
+      try {
+        await addDoc(collection(db, "reservations"), {
+          nom: document.getElementById("nom").value.trim(),
+          email: document.getElementById("email").value.trim(),
+          telephone: document.getElementById("telephone").value.trim(),
+          date: document.getElementById("date").value,
+          service: document.getElementById("service").value,
+          message: document.getElementById("message").value.trim(),
+          statut: "En attente",
+          createdAt: serverTimestamp()
+        });
+
+        form.reset();
+        feedback.textContent = "Votre demande a bien été envoyée ! Nous vous recontactons très vite.";
+        feedback.className = "mt-4 p-3 rounded-lg text-sm font-medium text-center bg-green-100 text-green-700";
+      } catch (err) {
+        console.error(err);
+        feedback.textContent = "Erreur lors de l'envoi. Vérifiez votre connexion et réessayez.";
+        feedback.className = "mt-4 p-3 rounded-lg text-sm font-medium text-center bg-red-100 text-red-700";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Envoyer la demande";
+      }
+    });
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
